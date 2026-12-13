@@ -1054,7 +1054,7 @@ def process_pdf(input_path, output_path, buyer_name, buyer_doc, opts):
     # Metadados DocInfo
     metadata = reader.metadata
     new_metadata = {
-        "/Author": "João Eduardo Santos Versiani & João Vitor Nunes",
+        "/Author": "João Eduardo Santos Versiani, Lucas Ryan Soares Amorim & João Vitor Nunes Fernandes",
         "/Creator": "Sistema Anti-Pirataria T41 Web v2",
         "/Producer": "Sistema Anti-Pirataria T41 Web v2",
         "/Subject": f"Licença de uso exclusivo concedida a {buyer_name}",

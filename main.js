@@ -132,17 +132,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const MAX_FILES = 10;
     let selected = [];
+    const btnAdd = document.getElementById('btnAdd');
+    btnAdd.addEventListener('click', () => fileInput.click());
     function handlePdfSelect(list) {
         const all = Array.from(list);
         if (!all.length) return;
         const pdfs = all.filter((f) => f.name.toLowerCase().endsWith('.pdf') || f.type === 'application/pdf');
         if (pdfs.length < all.length) alert('Só PDFs são aceitos; os outros foram ignorados.');
-        if (pdfs.length > MAX_FILES) alert(`Máximo de ${MAX_FILES} por vez; peguei os primeiros.`);
         if (!pdfs.length) return;
-        selected = pdfs.slice(0, MAX_FILES);
-        selectedFileName.innerText = selected.length === 1
-            ? selected[0].name
-            : `${selected.length} PDFs: ${selected.map((f) => f.name).join(', ')}`;
+        const same = (a, b) => a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
+        const merged = selected.concat(pdfs.filter((f) => !selected.some((s) => same(s, f))));
+        if (merged.length > MAX_FILES) alert(`Máximo de ${MAX_FILES} por vez; os excedentes ficaram de fora.`);
+        selected = merged.slice(0, MAX_FILES);
+        selectedFileName.innerText = selected.map((f) => f.name).join('\n');
+        btnAdd.hidden = selected.length >= MAX_FILES;
+        fileInput.value = '';
         uploadContent.style.display = 'none';
         fileInfo.style.display = 'flex';
         dropzone.style.borderColor = 'var(--secondary)';
@@ -151,6 +155,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function resetPdfSelection() {
         fileInput.value = '';
         selected = [];
+        btnAdd.hidden = true;
         uploadContent.style.display = 'flex';
         fileInfo.style.display = 'none';
         dropzone.style.borderColor = 'var(--border)';
@@ -206,6 +211,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const files = selected.slice();
         const failed = [];
         btnSubmit.disabled = true;
+        btnAdd.disabled = true;
         dropzone.style.pointerEvents = 'none';
         resultStatus.textContent = '';
         urls.forEach((url) => URL.revokeObjectURL(url));
@@ -237,6 +243,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
         btnSubmit.disabled = false;
+        btnAdd.disabled = false;
         dropzone.style.pointerEvents = '';
         resultStatus.textContent = `${files.length - failed.length} de ${files.length} PDF(s) prontos.`;
         resetPdfSelection();

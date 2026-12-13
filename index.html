@@ -17,7 +17,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
     <!-- Style sheet link -->
-    <link rel="stylesheet" href="style.css?v=5">
+    <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 
@@ -50,6 +50,8 @@
                             </div>
                         </div>
 
+                        <button type="button" class="btn-secondary" id="btnAdd" hidden>+ Adicionar mais arquivos</button>
+
                         <div class="advanced-bar">
                             <p class="locked-summary" id="lockedSummary">Modo inteligente, capa sem marca</p>
                             <button type="button" class="advanced-toggle" id="advancedToggle" aria-pressed="false">
@@ -63,7 +65,7 @@
                         </div>
                         <div class="input-row">
                             <div class="input-group doc-type-group">
-                                <label for="docType">Documento</label>
+                                <label for="docType">Documento <span class="optional">(deixe vazio se não for incluir)</span></label>
                                 <select id="docType" name="doc_type">
                                     <option value="cpf" selected>CPF</option>
                                     <option value="email">E-mail institucional</option>
@@ -155,7 +157,7 @@
                         </fieldset>
 
                         <button type="submit" class="btn-submit" id="btnSubmit">
-                            <span class="btn-text">Aplicar marca e baixar</span>
+                            <span class="btn-text">Aplicar marca</span>
                             <span class="spinner" id="btnSpinner" aria-hidden="true"></span>
                         </button>
                         <p class="result-status" id="resultStatus" role="status" aria-live="polite"></p>
@@ -214,11 +216,11 @@
         </main>
 
         <footer>
-            <p class="copyright">&copy; 2026 Ferramentas de marca-d'água T41</p>
+            <p class="copyright">João Eduardo Santos Versiani · Lucas Ryan Soares Amorim · João Vitor Nunes Fernandes<br>MedView © 2026</p>
         </footer>
     </div>
 
     <!-- Main JS link -->
-    <script src="main.js?v=5"></script>
+    <script src="main.js?v=6"></script>
 </body>
 </html>

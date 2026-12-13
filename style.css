@@ -67,3 +67,7 @@ main{background:rgba(14,6,9,.82);border:1px solid var(--border);border-radius:2p
 footer{border-color:var(--border);text-align:center}
 .mode-option{border-color:var(--border)}
 @media(max-width:520px){main{padding:16px}}
+
+#btnAdd{width:100%;margin-top:10px}
+#selectedFileName{white-space:pre-line}
+.optional{font-weight:400;font-size:12px}
