@@ -161,16 +161,31 @@ document.addEventListener('DOMContentLoaded', () => {
         dropzone.style.borderColor = 'var(--border)';
     }
 
-    let worker = null;
+    let worker = new Worker('worker.js?v=7');
+    let engineReady = false;
+    worker.onmessage = ({ data }) => {
+        if (data.error) {
+            worker.terminate();
+            worker = null;
+        }
+        engineReady = !data.error;
+    };
+    worker.postMessage({ warm: true });
     function processOne(file, fields, onProgress) {
-        worker = worker || new Worker('worker.js?v=3');
+        worker = worker || new Worker('worker.js?v=7');
         return new Promise((resolve, reject) => {
             const fail = (message) => {
                 worker.terminate();
                 worker = null;
+                engineReady = false;
                 reject(new Error(message));
             };
             worker.onmessage = ({ data }) => {
+                if (data.warm) {
+                    engineReady = !data.error;
+                    return;
+                }
+                engineReady = true;
                 if (data.progress !== undefined) onProgress(data.progress);
                 else if (data.error) fail(data.error);
                 else resolve(data);
@@ -220,7 +235,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const rows = files.map(addRow);
         for (const [i, file] of files.entries()) {
             const { row, bar, status } = rows[i];
-            status.textContent = 'Preparando (a primeira vez demora mais)...';
+            status.textContent = engineReady ? '0%' : 'Preparando…';
             try {
                 const { pdf, summary } = await processOne(file, fields, (value) => {
                     bar.value = value;

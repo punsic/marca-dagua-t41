@@ -16,6 +16,15 @@ const ready = (async () => {
 })();
 
 onmessage = async ({ data }) => {
+    if (data.warm) {
+        try {
+            await ready;
+            postMessage({ warm: true });
+        } catch (error) {
+            postMessage({ warm: true, error: String(error.message || error) });
+        }
+        return;
+    }
     try {
         const py = await ready;
         postMessage({ progress: 5 });
