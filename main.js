@@ -157,32 +157,44 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     let worker = null;
-    function processOne(file, fields) {
-        worker = worker || new Worker('worker.js');
+    function processOne(file, fields, onProgress) {
+        worker = worker || new Worker('worker.js?v=3');
         return new Promise((resolve, reject) => {
             const fail = (message) => {
                 worker.terminate();
                 worker = null;
                 reject(new Error(message));
             };
-            worker.onmessage = ({ data }) => (data.error ? fail(data.error) : resolve(data));
+            worker.onmessage = ({ data }) => {
+                if (data.progress !== undefined) onProgress(data.progress);
+                else if (data.error) fail(data.error);
+                else resolve(data);
+            };
             worker.onerror = () => fail('o processamento parou (sem internet ou pouca memória)');
             worker.postMessage({ file, form: fields });
         });
     }
 
-    function download(bytes, name) {
-        const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = name;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 60000);
+    const results = document.createElement('div');
+    resultStatus.after(results);
+    let urls = [];
+
+    function addRow(file) {
+        const row = document.createElement('div');
+        row.style.cssText = 'margin-top:14px;display:flex;flex-direction:column;gap:6px;overflow-wrap:anywhere';
+        const name = document.createElement('span');
+        name.textContent = file.name;
+        const bar = document.createElement('progress');
+        bar.max = 100;
+        bar.value = 0;
+        bar.style.width = '100%';
+        const status = document.createElement('small');
+        status.textContent = 'Na fila';
+        row.append(name, bar, status);
+        results.append(row);
+        return { row, bar, status };
     }
 
-    const overlayTitle = loadingOverlay.querySelector('h3');
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
         if (!selected.length) {
@@ -193,27 +205,42 @@ document.addEventListener('DOMContentLoaded', () => {
         delete fields.file;
         const files = selected.slice();
         const failed = [];
-        loadingOverlay.style.display = 'flex';
         btnSubmit.disabled = true;
+        dropzone.style.pointerEvents = 'none';
         resultStatus.textContent = '';
+        urls.forEach((url) => URL.revokeObjectURL(url));
+        urls = [];
+        results.textContent = '';
+        const rows = files.map(addRow);
         for (const [i, file] of files.entries()) {
-            overlayTitle.textContent = `Processando ${i + 1} de ${files.length}...`;
+            const { row, bar, status } = rows[i];
+            status.textContent = 'Preparando (a primeira vez demora mais)...';
             try {
-                const { pdf, summary } = await processOne(file, fields);
-                const base = file.name.replace(/\.pdf$/i, '');
-                download(pdf, `${base}_[Licenciado_${summary.safe_name}].pdf`);
+                const { pdf, summary } = await processOne(file, fields, (value) => {
+                    bar.value = value;
+                    status.textContent = value >= 95 ? 'Salvando...' : `${value}%`;
+                });
+                const url = URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }));
+                urls.push(url);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `${file.name.replace(/\.pdf$/i, '')}_[Licenciado_${summary.safe_name}].pdf`;
+                link.textContent = 'Download';
+                link.className = 'btn-secondary';
+                link.style.cssText = 'text-align:center;text-decoration:none';
+                bar.value = 100;
+                status.textContent = summary.failed ? `Pronto, mas ${summary.failed} página(s) falharam` : 'Pronto';
+                row.append(link);
             } catch (error) {
-                failed.push({ file, message: error.message });
+                status.textContent = `Erro: ${error.message}`;
+                failed.push(file);
             }
         }
-        loadingOverlay.style.display = 'none';
         btnSubmit.disabled = false;
+        dropzone.style.pointerEvents = '';
         resultStatus.textContent = `${files.length - failed.length} de ${files.length} PDF(s) prontos.`;
         resetPdfSelection();
-        if (failed.length) {
-            handlePdfSelect(failed.map((f) => f.file));
-            alert(failed.map((f) => `${f.file.name}: ${f.message}`).join('\n'));
-        }
+        if (failed.length) handlePdfSelect(failed);
     });
 
     // Image revealing stays in this browser: image pixels never go to the server.

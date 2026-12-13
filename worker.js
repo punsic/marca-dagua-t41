@@ -7,7 +7,7 @@ const ready = (async () => {
     await py.pyimport('micropip').install(['pypdf==6.1.1', 'reportlab==4.4.4']);
     py.FS.mkdirTree('/app/assets/fonts');
     for (const path of ['engine.py', 'assets/fonts/Vera.ttf', 'assets/fonts/VeraBd.ttf']) {
-        const res = await fetch(path);
+        const res = await fetch(path, { cache: 'no-cache' });
         if (!res.ok) throw new Error('Arquivo faltando no site: ' + path);
         py.FS.writeFile('/app/' + path, new Uint8Array(await res.arrayBuffer()));
     }
@@ -18,9 +18,11 @@ const ready = (async () => {
 onmessage = async ({ data }) => {
     try {
         const py = await ready;
+        postMessage({ progress: 5 });
         py.FS.writeFile('/tmp/in.pdf', new Uint8Array(await data.file.arrayBuffer()));
         const run = py.globals.get('engine').run;
-        const summary = JSON.parse(run(JSON.stringify(data.form), '/tmp/in.pdf', '/tmp/out.pdf'));
+        const summary = JSON.parse(run(JSON.stringify(data.form), '/tmp/in.pdf', '/tmp/out.pdf',
+            (done, total) => postMessage({ progress: 10 + Math.round((85 * done) / total) })));
         const pdf = py.FS.readFile('/tmp/out.pdf');
         py.FS.unlink('/tmp/in.pdf');
         py.FS.unlink('/tmp/out.pdf');

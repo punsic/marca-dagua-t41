@@ -38,6 +38,8 @@ import logging
 from pypdf import PdfReader, PdfWriter
 from pypdf.constants import UserAccessPermissions
 from pypdf.generic import (
+    ArrayObject,
+    DecodedStreamObject,
     ContentStream,
     DictionaryObject,
     FloatObject,
@@ -687,6 +689,51 @@ _MAX_FORM_DEPTH = 2
 _COVER_THRESHOLD = 0.92
 
 
+_TOKEN = re.compile(rb"\s+|%[^\r\n]*|<<|>>|<[^>]*>|\(|\[|\]|/[^\s()<>\[\]{}/%]*|[^\s()<>\[\]{}/%]+|.", re.S)
+_STR = re.compile(rb"\\.|\(|\)", re.S)
+_NUM = re.compile(rb"[+-]?(\d+\.?\d*|\.\d+)")
+
+
+def _iter_ops(data):
+    """(operandos, operador) sob demanda, sem interpretar a página inteira."""
+    pos, operands, end = 0, [], len(data)
+    while pos < end:
+        m = _TOKEN.match(data, pos)
+        t, pos = m.group(), m.end()
+        if t[:1].isspace() or t[:1] == b"%":
+            continue
+        if t == b"(":
+            depth = 1
+            while depth:
+                s = _STR.search(data, pos)
+                if s is None:
+                    raise ValueError("string sem fim")
+                pos = s.end()
+                depth += {b"(": 1, b")": -1}.get(s.group(), 0)
+        elif t[:1] == b"/":
+            name = re.sub(rb"#([0-9A-Fa-f]{2})", lambda h: bytes([int(h[1], 16)]), t)
+            operands.append(name.decode("utf-8", "replace"))
+        elif _NUM.fullmatch(t):
+            operands.append(float(t))
+        elif t in (b"<<", b">>", b"[", b"]") or t[:1] == b"<" or t in (b"true", b"false", b"null"):
+            continue
+        elif t == b"BI":
+            yield operands, b"INLINE IMAGE"
+            return
+        else:
+            yield operands, t
+            operands = []
+
+
+def _page_data(page):
+    contents = page.get("/Contents")
+    if contents is None:
+        return None
+    contents = contents.get_object()
+    parts = contents if isinstance(contents, list) else [contents]
+    return b"\n".join(x.get_object().get_data() for x in parts)
+
+
 def page_has_full_background(page, reader):
     """True se a página pinta algo opaco cobrindo ~toda a folha.
 
@@ -696,7 +743,7 @@ def page_has_full_background(page, reader):
     aplicá-la atrás de um fundo opaco faria a marca sumir.
     """
     try:
-        contents = page.get_contents()
+        contents = _page_data(page)
         if contents is None:
             return False
         media = page.mediabox
@@ -728,7 +775,7 @@ def page_has_full_background(page, reader):
             except Exception:
                 return None
 
-        def scan(cs, base_ctm, resources, depth):
+        def scan(data, base_ctm, resources, depth):
             if state["found"]:
                 return
             ctm = base_ctm
@@ -736,7 +783,7 @@ def page_has_full_background(page, reader):
             stack = []
             pending_rects = []
             count = 0
-            for operands, op in cs.operations:
+            for operands, op in _iter_ops(data):
                 count += 1
                 if count > _MAX_OPS_PER_SCAN:
                     state["found"] = True
@@ -794,12 +841,7 @@ def page_has_full_background(page, reader):
                             form_res = (
                                 form_res.get_object() if form_res is not None else resources
                             )
-                            form_stream = xobj.get("/Contents") or xobj
-                            try:
-                                inner = ContentStream(form_stream, reader)
-                            except Exception:
-                                state["found"] = True
-                                return
+                            inner = xobj.get_data()
                             scan(inner, form_ctm, form_res, depth + 1)
                             if state["found"]:
                                 return
@@ -813,7 +855,7 @@ def page_has_full_background(page, reader):
                     state["found"] = True
                     return
 
-        scan(ContentStream(contents, reader), (1, 0, 0, 1, 0, 0), root_res, 0)
+        scan(contents, (1, 0, 0, 1, 0, 0), root_res, 0)
         return state["found"]
     except Exception:
         return True
@@ -850,6 +892,51 @@ def parse_page_selection(spec, total):
 # ---------------------------------------------------------------------------
 # Processamento principal
 # ---------------------------------------------------------------------------
+
+def _prepare_mark(writer, wm_page):
+    """Comandos e recursos da marca, prontos para entrar no conteúdo da página."""
+    res = wm_page["/Resources"].get_object().clone(writer)
+    return wm_page.get_contents().get_data(), res
+
+
+def _stamp(writer, page, under, over):
+    """Grava a marca no próprio fluxo de conteúdo (um fluxo só por página)."""
+    res = page.get("/Resources")
+    res = DictionaryObject(res.get_object()) if res is not None else DictionaryObject()
+
+    def add(mark):
+        if mark is None:
+            return b""
+        data, wm_res = mark
+        renames = {}
+        for category, entries in wm_res.items():
+            entries = entries.get_object()
+            if not isinstance(entries, dict):
+                continue
+            current = res.get(category)
+            current = DictionaryObject(current.get_object()) if current is not None else DictionaryObject()
+            for name in entries:
+                value = entries.raw_get(name)
+                new, n = str(name), 0
+                while new in current and current.raw_get(new) != value:
+                    n += 1
+                    new = f"{name}_{n}"
+                current[NameObject(new)] = value
+                if new != name:
+                    renames[str(name).encode()] = new.encode()
+            res[NameObject(category)] = current
+        if renames:
+            pattern = rb"(%s)(?=\s+(?:gs|Do|[\d.]+\s+Tf)\b)" % b"|".join(map(re.escape, renames))
+            data = re.sub(pattern, lambda m: renames[m.group(1)], data)
+        return b"q\n" + data + b"\nQ\n"
+
+    before, after = add(under), add(over)
+    original = _page_data(page) or b""
+    stream = DecodedStreamObject()
+    stream.set_data(before + b"q\n" + original + b"\nQ\n" + after)
+    page[NameObject("/Resources")] = res
+    page[NameObject("/Contents")] = writer._add_object(stream.flate_encode())
+
 
 def _make_xmp(buyer_name, buyer_doc, tx_hash, total_pages):
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -925,7 +1012,17 @@ def process_pdf(input_path, output_path, buyer_name, buyer_doc, opts):
     failed_pages = []
 
     writer = PdfWriter()
+    built = {}
+
+    def form_for(w, h, rotation, variant):
+        key = (round(w, 2), round(h, 2), rotation, variant)
+        if key not in built:
+            built[key] = _prepare_mark(writer, get_wm(w, h, rotation, variant, opacity))
+        return built[key]
+
     for idx, page in enumerate(reader.pages):
+        if opts.get("progress"):
+            opts["progress"](idx, total)
         if selected is not None and idx not in selected:
             writer.add_page(page)
             stats["skipped"] += 1
@@ -937,27 +1034,22 @@ def process_pdf(input_path, output_path, buyer_name, buyer_doc, opts):
                 "multiply" if page_has_full_background(page, reader) else "under"
             )
 
+        out = writer.add_page(page)
         try:
-            user_w, user_h, rotation = page_geometry(page)
-            if effective == "under":
-                page.merge_page(get_wm(user_w, user_h, rotation, "multiply", opacity), over=False)
-            elif effective == "multiply":
-                page.merge_page(get_wm(user_w, user_h, rotation, "multiply", opacity), over=True)
-            elif effective == "over":
-                page.merge_page(get_wm(user_w, user_h, rotation, "alpha", opacity), over=True)
-            elif effective == "sandwich":
-                page.merge_page(get_wm(user_w, user_h, rotation, "multiply", opacity), over=False)
-                page.merge_page(get_wm(user_w, user_h, rotation, "multiply", opacity), over=True)
+            size = page_geometry(page)
+            form = form_for(*size, "alpha" if effective == "over" else "multiply")
+            under = form if effective in ("under", "sandwich") else None
+            over = form if effective in ("over", "multiply", "sandwich") else None
+            _stamp(writer, out, under, over)
             stats[effective] += 1
         except Exception:
+            logging.exception("Falha na página %s", idx + 1)
             stats["failed"] += 1
             failed_pages.append(idx + 1)
             try:
-                page.merge_page(get_wm(595.28, 841.89, 0, "multiply", opacity), over=True)
+                _stamp(writer, out, None, form_for(595.28, 841.89, 0, "multiply"))
             except Exception:
-                pass  # página é copiada intacta; contabilizada em failed
-
-        writer.add_page(page)
+                pass  # página fica intacta; contabilizada em failed
 
     # Metadados DocInfo
     metadata = reader.metadata
@@ -1033,7 +1125,7 @@ def process_pdf(input_path, output_path, buyer_name, buyer_doc, opts):
 
 # ---------------------------------------------------------------------------
 
-def run(form_json, input_path, output_path):
+def run(form_json, input_path, output_path, progress=None):
     import json
     form = json.loads(form_json)
     buyer_name = form.get("name", "").strip()
@@ -1105,6 +1197,7 @@ def run(form_json, input_path, output_path):
         "doc_main": doc_main,
     }
 
+    opts["progress"] = progress
     s = process_pdf(input_path, output_path, buyer_name, buyer_doc, opts)
     safe = "".join(ch if ch.isalnum() else "_" for ch in buyer_name).strip("_")
     s["safe_name"] = safe or "comprador"
