@@ -583,6 +583,37 @@ def _build_watermark_bytes(
     return buf.getvalue()
 
 
+_SIDE_RGB = (0.62, 0.24, 0.24)  # vermelho fechado, sem transparência
+
+
+def _build_side_bytes(user_w, user_h, rotation, buyer_name, doc_main):
+    """Linha legível, na vertical, na margem direita da página."""
+    buf = io.BytesIO()
+    c = pdf_canvas.Canvas(buf, pagesize=(user_w, user_h), pageCompression=1)
+    vw, vh = (user_h, user_w) if rotation in (90, 270) else (user_w, user_h)
+    if rotation == 90:
+        c.translate(user_w, 0)
+        c.rotate(90)
+    elif rotation == 180:
+        c.translate(user_w, user_h)
+        c.rotate(180)
+    elif rotation == 270:
+        c.translate(0, user_h)
+        c.rotate(-90)
+    parts = [f"Exemplar licenciado a {_sanitize_winansi(buyer_name)}"]
+    if doc_main:
+        parts.append(f"ID {_sanitize_winansi(doc_main)}")
+    parts.append("uso pessoal e intransferível")
+    text = "  ·  ".join(parts)
+    size = _fit_outline_size(text, False, 7.5, vh * 0.8)
+    c.setFillColor(Color(*_SIDE_RGB))
+    c.translate(vw - 10, vh / 2)
+    c.rotate(90)
+    _draw_outline_string(c, text, False, size, 0, 0, align="center")
+    c.save()
+    return buf.getvalue()
+
+
 def _inject_multiply_state(wm_bytes, opacity):
     """Adiciona os ExtGStates usados pelos literais do canvas.
 
@@ -899,7 +930,7 @@ def _prepare_mark(writer, wm_page):
     return wm_page.get_contents().get_data(), res
 
 
-def _stamp(writer, page, under, over):
+def _stamp(writer, page, under, over, side=None):
     """Grava a marca no próprio fluxo de conteúdo (um fluxo só por página)."""
     res = page.get("/Resources")
     res = DictionaryObject(res.get_object()) if res is not None else DictionaryObject()
@@ -930,7 +961,7 @@ def _stamp(writer, page, under, over):
             data = re.sub(pattern, lambda m: renames[m.group(1)], data)
         return b"q\n" + data + b"\nQ\n"
 
-    before, after = add(under), add(over)
+    before, after = add(under), add(over) + add(side)
     original = _page_data(page) or b""
     stream = DecodedStreamObject()
     stream.set_data(before + b"q\n" + original + b"\nQ\n" + after)
@@ -1014,6 +1045,13 @@ def process_pdf(input_path, output_path, buyer_name, buyer_doc, opts):
     writer = PdfWriter()
     built = {}
 
+    def side_for(w, h, rotation):
+        key = ("side", round(w, 2), round(h, 2), rotation)
+        if key not in built:
+            raw = _build_side_bytes(w, h, rotation, buyer_name, doc_main)
+            built[key] = _prepare_mark(writer, PdfReader(io.BytesIO(raw)).pages[0])
+        return built[key]
+
     def form_for(w, h, rotation, variant):
         key = (round(w, 2), round(h, 2), rotation, variant)
         if key not in built:
@@ -1040,7 +1078,7 @@ def process_pdf(input_path, output_path, buyer_name, buyer_doc, opts):
             form = form_for(*size, "alpha" if effective == "over" else "multiply")
             under = form if effective in ("under", "sandwich") else None
             over = form if effective in ("over", "multiply", "sandwich") else None
-            _stamp(writer, out, under, over)
+            _stamp(writer, out, under, over, side_for(*size))
             stats[effective] += 1
         except Exception:
             logging.exception("Falha na página %s", idx + 1)
