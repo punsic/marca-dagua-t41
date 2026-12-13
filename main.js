@@ -47,8 +47,8 @@ document.addEventListener('DOMContentLoaded', () => {
         advancedFlag.value = advancedOn ? '1' : '0';
         advancedToggle.setAttribute('aria-pressed', String(advancedOn));
         advancedToggle.textContent = advancedOn
-            ? 'Desligar opções avançadas'
-            : 'Ligar opções avançadas (cuidado)';
+            ? 'Fechar opções avançadas'
+            : 'Opções avançadas';
         lockedSummary.hidden = advancedOn;
         advancedToggle.classList.toggle('is-on', advancedOn);
     }

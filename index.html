@@ -7,23 +7,18 @@
     <!-- Google Fonts: Outfit -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
     <!-- Style sheet link -->
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
-    <div class="background-decorations">
-        <div class="circle circle-1"></div>
-        <div class="circle circle-2"></div>
-    </div>
 
     <div class="container">
         <header>
             <div class="logo">
-                <span class="shield-icon">🛡️</span>
-                <h1>Ferramentas de marca-d'água</h1>
+                <img class="brand" src="logo.png" alt="MedView">
+                <h1>Marca d’água</h1>
             </div>
-            <p class="subtitle">Marque PDFs com camadas de licença inteligentes ou realce marcas claras em uma imagem.</p>
         </header>
 
         <nav class="tool-tabs" role="tablist" aria-label="Ferramentas de marca-d'água">
@@ -38,23 +33,19 @@
                         <div class="upload-area" id="dropzone">
                             <input type="file" id="pdfFileInput" name="file" accept=".pdf,application/pdf" multiple hidden>
                             <div class="upload-content">
-                                <span class="upload-icon" aria-hidden="true">📄</span>
                                 <h3>Arraste até 10 PDFs aqui</h3>
                                 <p>ou clique para escolher os arquivos</p>
                             </div>
                             <div class="file-info" id="fileInfo">
-                                <span class="file-icon" aria-hidden="true">✅</span>
                                 <span class="file-name" id="selectedFileName">arquivo.pdf</span>
                                 <button type="button" class="btn-remove-file" id="btnRemoveFile">remover</button>
                             </div>
                         </div>
 
                         <div class="advanced-bar">
-                            <p class="locked-summary" id="lockedSummary">
-                                Padrão: Inteligente · Diagonal grande · 4,0% · 100% · páginas 2- · com documento
-                            </p>
+                            <p class="locked-summary" id="lockedSummary">Modo inteligente, capa sem marca</p>
                             <button type="button" class="advanced-toggle" id="advancedToggle" aria-pressed="false">
-                                Ligar opções avançadas (cuidado)
+                                Opções avançadas
                             </button>
                         </div>
 
@@ -182,7 +173,6 @@
                     </div>
                     <label class="image-dropzone" id="imageDropzone" for="imageFileInput" tabindex="0">
                         <input type="file" id="imageFileInput" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden>
-                        <span class="upload-icon" aria-hidden="true">▧</span>
                         <strong id="imagePrompt">Solte uma imagem aqui ou clique para escolher</strong>
                         <span>JPG, PNG ou WebP · até 15 MB · máximo de 8 megapixels</span>
                     </label>
@@ -221,6 +211,6 @@
     </div>
 
     <!-- Main JS link -->
-    <script src="main.js?v=3"></script>
+    <script src="main.js?v=5"></script>
 </body>
 </html>
