@@ -1,4 +1,0 @@
-Flask>=2.0.0
-reportlab>=3.6.0
-pypdf>=3.0.0
-gunicorn>=20.1.0

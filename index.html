@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ferramentas de marca d'água T41</title>
+    <!-- Google Fonts: Outfit -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <!-- Style sheet link -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="background-decorations">
+        <div class="circle circle-1"></div>
+        <div class="circle circle-2"></div>
+    </div>
+
+    <div class="container">
+        <header>
+            <div class="logo">
+                <span class="shield-icon">🛡️</span>
+                <h1>Ferramentas de marca-d'água</h1>
+            </div>
+            <p class="subtitle">Marque PDFs com camadas de licença inteligentes ou realce marcas claras em uma imagem.</p>
+        </header>
+
+        <nav class="tool-tabs" role="tablist" aria-label="Ferramentas de marca-d'água">
+            <button class="tool-tab is-active" id="tabPdf" type="button" role="tab" aria-selected="true" aria-controls="panelPdf">Marcar PDFs</button>
+            <button class="tool-tab" id="tabReveal" type="button" role="tab" aria-selected="false" aria-controls="panelReveal">Revelar em imagem</button>
+        </nav>
+
+        <main>
+            <section class="tool-panel" id="panelPdf" role="tabpanel" aria-labelledby="tabPdf">
+                <div class="glass-card pdf-card">
+                    <form id="watermarkForm">
+                        <div class="upload-area" id="dropzone">
+                            <input type="file" id="pdfFileInput" name="file" accept=".pdf,application/pdf" multiple hidden>
+                            <div class="upload-content">
+                                <span class="upload-icon" aria-hidden="true">📄</span>
+                                <h3>Arraste até 10 PDFs aqui</h3>
+                                <p>ou clique para escolher os arquivos</p>
+                            </div>
+                            <div class="file-info" id="fileInfo">
+                                <span class="file-icon" aria-hidden="true">✅</span>
+                                <span class="file-name" id="selectedFileName">arquivo.pdf</span>
+                                <button type="button" class="btn-remove-file" id="btnRemoveFile">remover</button>
+                            </div>
+                        </div>
+
+                        <div class="advanced-bar">
+                            <p class="locked-summary" id="lockedSummary">
+                                Padrão: Inteligente · Diagonal grande · 4,0% · 100% · páginas 2- · com documento
+                            </p>
+                            <button type="button" class="advanced-toggle" id="advancedToggle" aria-pressed="false">
+                                Ligar opções avançadas (cuidado)
+                            </button>
+                        </div>
+
+                        <div class="input-group">
+                            <label for="nameInput">Nome do comprador *</label>
+                            <input type="text" id="nameInput" name="name" placeholder="Ex.: Ana Silva" required autocomplete="off">
+                        </div>
+                        <div class="input-row">
+                            <div class="input-group doc-type-group">
+                                <label for="docType">Documento</label>
+                                <select id="docType" name="doc_type">
+                                    <option value="cpf" selected>CPF</option>
+                                    <option value="email">E-mail institucional</option>
+                                </select>
+                            </div>
+                            <div class="input-group">
+                                <label for="docInput" id="docLabel">CPF do comprador</label>
+                                <input type="text" id="docInput" name="doc" placeholder="123.456.789-00" autocomplete="off" inputmode="numeric">
+                            </div>
+                        </div>
+                        <p class="field-hint" id="docHint">Na marca grande o CPF sai mascarado (<code>***.456.789-00</code>); nas marcas pequenas ele aparece completo, alternando com o nome.</p>
+
+                        <input type="hidden" name="advanced" id="advancedFlag" value="0">
+
+                        <fieldset class="advanced-block" id="advancedFieldset" disabled>
+                            <fieldset class="input-group mode-fieldset">
+                                <legend>Modo de aplicação</legend>
+                                <div class="mode-toggle">
+                                    <label class="mode-option">
+                                        <input type="radio" name="mode" value="auto" checked>
+                                        <span>Inteligente (recomendado)</span>
+                                        <small>Analisa cada página e escolhe a melhor camada: atrás em páginas limpas, mesclada na frente em páginas com fundo pintado</small>
+                                    </label>
+                                    <label class="mode-option">
+                                        <input type="radio" name="mode" value="multiply">
+                                        <span>Frente mesclada (multiply)</span>
+                                        <small>Sempre na frente, misturada como tinta: visível em fundos claros e sem cobrir imagens</small>
+                                    </label>
+                                    <label class="mode-option">
+                                        <input type="radio" name="mode" value="under">
+                                        <span>Atrás do conteúdo</span>
+                                        <small>Modo clássico: some em páginas que pintam o próprio fundo</small>
+                                    </label>
+                                    <label class="mode-option">
+                                        <input type="radio" name="mode" value="over">
+                                        <span>Frente translúcida</span>
+                                        <small>Modo clássico: sempre visível, mas cria um véu sobre imagens</small>
+                                    </label>
+                                    <label class="mode-option">
+                                        <input type="radio" name="mode" value="sandwich">
+                                        <span>Sanduíche</span>
+                                        <small>Atrás e na frente ao mesmo tempo: presença garantida em qualquer página</small>
+                                    </label>
+                                </div>
+                            </fieldset>
+
+                            <div class="input-row">
+                                <div class="input-group">
+                                    <label for="styleSelect">Estilo da marca</label>
+                                    <select id="styleSelect" name="style">
+                                        <option value="diagonal" selected>Diagonal grande</option>
+                                        <option value="footer">Faixa de rodapé</option>
+                                        <option value="tile">Grade repetida</option>
+                                        <option value="corners">Cantos da página</option>
+                                    </select>
+                                </div>
+                                <div class="input-group">
+                                    <label for="pagesInput">Páginas</label>
+                                    <input type="text" id="pagesInput" name="pages" value="2-" placeholder="todas" autocomplete="off">
+                                </div>
+                            </div>
+                            <p class="field-hint">Páginas aceitam intervalos, ex.: <code>1-5,8,20-</code>. Use <code>2-</code> para pular a capa.</p>
+
+                            <div class="input-row">
+                                <div class="input-group">
+                                    <label for="opacityRange">Opacidade <output id="opacityValue" for="opacityRange">4,0%</output></label>
+                                    <input class="styled-range" type="range" id="opacityRange" name="opacity_pos" min="0" max="100" value="56">
+                                    <small class="range-scale-hint">escala fina: 0,3% → 30%</small>
+                                </div>
+                                <div class="input-group">
+                                    <label for="scaleRange">Tamanho <output id="scaleValue" for="scaleRange">100%</output></label>
+                                    <input class="styled-range" type="range" id="scaleRange" name="scale" min="50" max="200" step="5" value="100">
+                                </div>
+                            </div>
+                            <p class="field-hint">A opacidade vale só para a <strong>marca principal</strong> (o estilo escolhido). As marcas pequenas repetidas têm intensidade fixa e invisível: grade anti-cópia mesclada com passo de <strong>1 nível</strong> e microtexto forense a 0,01%.</p>
+
+                            <label class="check-row">
+                                <input type="checkbox" id="includeDoc" name="include_doc" checked>
+                                <span>Incluir documento / ID na marca</span>
+                            </label>
+                            <label class="check-row">
+                                <input type="checkbox" id="protectEdit" name="protect">
+                                <span>Bloquear edição do PDF (abrir continua livre)</span>
+                            </label>
+                            <div class="input-group password-wrap" id="protectPassWrap" hidden>
+                                <label for="ownerPassInput">Senha de proprietário <span class="optional">(opcional — gerada se vazia)</span></label>
+                                <input type="password" id="ownerPassInput" name="owner_password" placeholder="Guarde esta senha se escolher uma" autocomplete="off">
+                            </div>
+                        </fieldset>
+
+                        <button type="submit" class="btn-submit" id="btnSubmit">
+                            <span class="btn-text">Aplicar marca e baixar</span>
+                            <span class="spinner" id="btnSpinner" aria-hidden="true"></span>
+                        </button>
+                        <p class="result-status" id="resultStatus" role="status" aria-live="polite"></p>
+                    </form>
+                    <div class="loading-overlay" id="loadingOverlay" aria-live="polite">
+                        <div class="loading-box">
+                            <div class="pulse-loader" aria-hidden="true"></div>
+                            <h3>Processando o documento...</h3>
+                            <p>Tudo roda neste aparelho. A primeira vez demora mais.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="tool-panel" id="panelReveal" role="tabpanel" aria-labelledby="tabReveal" hidden>
+                <div class="glass-card reveal-card">
+                    <div class="reveal-intro">
+                        <div>
+                            <h2>Realce uma marca clara</h2>
+                            <p>Escolha uma foto ou captura de tela. O processamento acontece neste navegador; a imagem não é enviada ao servidor.</p>
+                        </div>
+                        <span class="local-badge">Processamento local</span>
+                    </div>
+                    <label class="image-dropzone" id="imageDropzone" for="imageFileInput" tabindex="0">
+                        <input type="file" id="imageFileInput" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden>
+                        <span class="upload-icon" aria-hidden="true">▧</span>
+                        <strong id="imagePrompt">Solte uma imagem aqui ou clique para escolher</strong>
+                        <span>JPG, PNG ou WebP · até 15 MB · máximo de 8 megapixels</span>
+                    </label>
+                    <p class="image-file-name" id="imageFileName" hidden></p>
+                    <div class="reveal-controls" id="revealControls" hidden>
+                        <div class="range-heading">
+                            <label for="strengthRange">Intensidade do realce</label>
+                            <output id="strengthValue" for="strengthRange">55×</output>
+                        </div>
+                        <input class="strength-range" id="strengthRange" type="range" min="10" max="160" value="55">
+                        <p class="control-hint">Aumente até o padrão aparecer. Valores altos também realçam textura e ruído da foto.</p>
+                        <div class="reveal-actions">
+                            <button class="btn-secondary" id="autoReveal" type="button">Realce padrão da marca clara</button><button class="btn-secondary" id="resetReveal" type="button">Restaurar</button>
+                            <button class="btn-submit btn-download" id="downloadReveal" type="button" disabled>Baixar imagem realçada</button>
+                        </div>
+                    </div>
+                    <p class="image-status" id="imageStatus" role="status" aria-live="polite"></p>
+                    <div class="image-comparison" id="imageComparison" hidden>
+                        <figure class="preview-panel">
+                            <figcaption>Original</figcaption>
+                            <img id="originalPreview" alt="Imagem original enviada" />
+                        </figure>
+                        <figure class="preview-panel result-panel">
+                            <figcaption>Realce</figcaption>
+                            <canvas id="revealCanvas" aria-label="Imagem com as diferenças claras realçadas"></canvas>
+                        </figure>
+                    </div>
+                    <p class="privacy-note">A ferramenta amplifica diferenças de brilho próximas ao branco. Luz irregular, compressão e impressão podem exigir ajustes; o realce não recupera detalhes que não estejam na imagem.</p>
+                </div>
+            </section>
+        </main>
+
+        <footer>
+            <p class="copyright">&copy; 2026 Ferramentas de marca-d'água T41</p>
+        </footer>
+    </div>
+
+    <!-- Main JS link -->
+    <script src="main.js"></script>
+</body>
+</html>
